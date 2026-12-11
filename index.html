@@ -85,8 +85,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
 .tri-labels { display: flex; margin-top: 6px; font-size: .8rem; }
 .tri-labels span { text-align: center; opacity: .7; }
 .tri-labels span.on { opacity: 1; font-weight: 700; }
-.fruit { display: flex; align-items: center; gap: 12px; background: color-mix(in srgb, var(--surface) 70%, transparent); border-radius: 16px; padding: 10px 16px; font-size: .95rem; width: 100%; }
-.fruit b { font-size: 1.9rem; line-height: 1; }
 .warn { color: var(--danger); font-weight: 700; }
 .linkbtn { background: none; border: 0; color: var(--coral); font-weight: 700; padding: 4px 8px; }
 
@@ -245,8 +243,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
   const trimestre = dias => dias < 98 ? 1 : dias < 196 ? 2 : 3;
   const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
 
-  const FRUTAS = [[4,"🌱","uma semente de papoula"],[5,"🌰","uma semente de gergelim"],[6,"🫘","uma lentilha"],[7,"🫐","um mirtilo"],[8,"🍇","uma uva"],[9,"🍒","uma cereja"],[10,"🍓","um morango"],[11,"🍋","um limão pequeno"],[12,"🥝","um kiwi"],[13,"🍑","um pêssego"],[15,"🍎","uma maçã"],[17,"🥑","um abacate"],[19,"🫑","um pimentão"],[21,"🍌","uma banana"],[23,"🌽","uma espiga de milho"],[26,"🥭","uma manga grande"],[29,"🥦","um brócolis"],[32,"🥥","um coco"],[35,"🍍","um abacaxi"],[38,"🍈","um melão"],[99,"🍉","uma melancia"]];
-  const fruta = s => s < 4 ? null : FRUTAS.find(f => s <= f[0]);
 
   // ───────── Estado salvo no aparelho ─────────
   const CHAVE = "fetoscor-calc-v1";
@@ -284,7 +280,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
     const prog = Math.max(0, Math.min(1, ig / GESTACAO));
     const tri = trimestre(ig), corTri = ["var(--tri1)", "var(--tri2)", "var(--tri3)"][tri - 1];
     const R = 88, C = 2 * Math.PI * R;
-    const fr = ig >= 0 ? fruta(s) : null;
     const dppDia = dpp(ref), faltam = dppDia - diaDe(dataAlvo);
     const lista = [...estado.exames].sort((a, b) => diaDe(a.data) - diaDe(b.data));
 
@@ -310,7 +305,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
           </div>
           <div class="tri-labels"><span style="flex:14" class="${tri === 1 ? "on" : ""}">1º tri</span><span style="flex:14" class="${tri === 2 ? "on" : ""}">2º tri</span><span style="flex:12" class="${tri === 3 ? "on" : ""}">3º tri</span></div>
         </div>
-        ${fr ? `<div class="fruit"><b>${fr[1]}</b><span>O bebê tem mais ou menos o tamanho de ${fr[2]}</span></div>` : ""}
         ${ig > 294 ? `<div class="warn">⚠️ Acima de 42 semanas</div>` : ""}`}
         ${ehHoje ? "" : `<button class="linkbtn" id="voltarHoje">Voltar para hoje</button>`}
       </section>
@@ -326,7 +320,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
           ${lista.map(e => cartao(e, ref)).join("")}
         </div>
         ${estado.refManual ? `<button class="linkbtn" id="auto" style="margin-top:6px">Voltar à escolha automática</button>` : ""}
-        <p class="note">${ICON.info}<span>Ferramenta de apoio. O cálculo usa o ultrassom mais precoce como referência. Não substitui a avaliação do seu médico ou enfermeira obstetra.</span></p>
+        <p class="note">${ICON.info}<span>Ferramenta de apoio. O cálculo usa o ultrassom mais precoce como referência e não substitui o julgamento clínico.</span></p>
       </section>`;
 
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -368,8 +362,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
   function telaVazia() {
     return `<section class="empty">
       <div class="bubble" aria-hidden="true">🤰</div>
-      <h2>Bem-vinda!</h2>
-      <p>Informe um ultrassom anterior (data e idade gestacional do laudo) ou a data da última menstruação. Vamos calcular quantas semanas a gestação tem hoje.</p>
+      <h2>Idade gestacional</h2>
+      <p>Informe um ultrassom anterior (data e idade gestacional do laudo) ou a DUM para calcular a idade gestacional atual e a DPP.</p>
       <button class="primary" id="primeiro">${ICON.cal.replace("<svg", '<svg width="18" height="18"')} Adicionar primeiro exame</button>
       <button class="sample" id="exemplo">Ver um exemplo</button>
     </section>`;
