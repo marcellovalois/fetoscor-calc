@@ -15,7 +15,7 @@
 <link rel="icon" href="icon-192.png">
 <style>html,body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}</style>
 <title>Fetoscor calc</title>
-<meta name="claude:search" content="Calculadora gestacional em português: a partir de ultrassons anteriores ou da DUM, mostra a idade gestacional em semanas e dias, a DPP e a linha dos trimestres. Uma segunda aba calcula Z-scores do ecocardiograma fetal pelas referências de Schneider 2005, Vigneswaran 2018 e Pasquini 2007, e o escore de McElhinney 2009 para valvoplastia aórtica fetal. Visual de app de celular em tons de rosa e verde-água.">
+<meta name="claude:search" content="Calculadora gestacional em português: a partir de ultrassons anteriores ou da DUM, mostra a idade gestacional em semanas e dias, a DPP e a linha dos trimestres. Uma segunda aba calcula Z-scores do ecocardiograma fetal pelas referências de Schneider 2005, Krishnan 2016, Vigneswaran 2018 e Pasquini 2007, e o escore de McElhinney 2009 para valvoplastia aórtica fetal. Visual de app de celular em tons de rosa e verde-água.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap">
 <style>
@@ -192,7 +192,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
 .eco-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .ref-note { font-size: .78rem; color: var(--muted); margin: 0; }
 .seg4 { grid-template-columns: 1fr 1fr; border-radius: 16px; }
-.seg4 button:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+.seg4 button:nth-child(-n+4) { border-bottom: 1px solid var(--line); }
+.seg4 .span2 { grid-column: 1 / -1; }
 .mce-res { display: flex; align-items: center; gap: 16px; border-radius: 24px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); }
 .mce-res.ok { background: var(--teal-soft); color: var(--on-teal-soft); border-color: transparent; }
 .mce-res.bad { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); border-color: transparent; }
@@ -532,16 +533,42 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
 
   // ───────── Estado da aba Eco ─────────
   const ECO_CHAVE = "fetoscor-eco-v1";
-  let eco = { ref: "sch", base: "ga", igSem: null, igDias: 0, fl: "", bpd: "", med: {}, medV: {}, medP: {}, mce: {}, baseP: "fl" };
+  let eco = { ref: "sch", base: "ga", igSem: null, igDias: 0, fl: "", bpd: "", med: {}, medV: {}, medP: {}, medK: {}, mce: {}, baseP: "fl", baseK: "ga", fw: "" };
   try { const s = JSON.parse(localStorage.getItem(ECO_CHAVE)); if (s && s.med) eco = Object.assign(eco, s); } catch (_) {}
-  eco.medV = eco.medV || {}; eco.medP = eco.medP || {}; eco.baseP = eco.baseP || "fl"; eco.mce = eco.mce || {}; eco.igDias = eco.igDias || 0; eco.ref = eco.ref || "sch";
+  eco.medV = eco.medV || {}; eco.medP = eco.medP || {}; eco.medK = eco.medK || {}; eco.baseK = eco.baseK || "ga"; eco.fw = eco.fw || ""; eco.baseP = eco.baseP || "fl"; eco.mce = eco.mce || {}; eco.igDias = eco.igDias || 0; eco.ref = eco.ref || "sch";
   const salvarEco = () => { try { localStorage.setItem(ECO_CHAVE, JSON.stringify(eco)); } catch (_) {} };
   const num = v => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) && n > 0 ? n : null; };
   const fmt = (n, d = 1) => n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
   const fmtZ = z => (z > 0 ? "+" : z < 0 ? "−" : "") + fmt(Math.abs(z), 2);
   const classeZ = z => Math.abs(z) < 2 ? "ok" : Math.abs(z) < 3 ? "mid" : "bad";
-  const CHAVE_MED = { sch: "med", vig: "medV", pas: "medP" };
+  const CHAVE_MED = { sch: "med", vig: "medV", pas: "medP", kri: "medK" };
   const medidas = () => (eco[CHAVE_MED[eco.ref]] ||= {});
+
+  // ───────── Krishnan et al., J Am Soc Echocardiogr 2016;29:1197–1206 (Tabelas 4A a 4D) ─────────
+  // y = c0 + c1·x + c2·x² + c3·x³, com x = IG (semanas), DBP (cm), fêmur (cm) ou peso fetal (g); medidas em cm.
+  // Transformação por estrutura: ln → Z = [ln(medido) − y]/RMSE; raiz → Z = [√medido − y]/RMSE; nenhuma → Z = (medido − y)/RMSE.
+  // Artéria pulmonar esquerda por fêmur: equação publicada inconsistente (6,8 mm em 20 semanas contra 2,3 mm pelas outras), omitida.
+  const KRI_COEF = {"ga":{"AoVA":["ln",0.1082,-5.4177,0.3589,-0.00975,9.75e-05],"PVA":["ln",0.1222,-5.1029,0.3475,-0.00933,9.25e-05],"TVA":["ln",0.1399,-4.7678,0.3596,-0.00942,8.92e-05],"MVA":["ln",0.1303,-5.0632,0.3932,-0.0108,0.000105],"MPA":["ln",0.1248,-5.7996,0.4392,-0.0131,0.000143],"AscAo":["ln",0.1417,-4.8807,0.34,-0.00994,0.000111],"DscAo":["ln",0.1397,-4.1357,0.2572,-0.00673,6.89e-05],"AoI":["none",0.0339,-0.0556,0.0141,0,0],"PDA":["none",0.0605,-0.6004,0.0884,-0.00273,3.51e-05],"LPA":["none",0.0335,-0.0366,0.0134,0,0],"RPA":["sqrt",0.0383,0.2409,0.0123,0,0],"LVL":["sqrt",0.0847,-0.2551,0.0898,-0.000862,0],"RVL":["sqrt",0.0888,-0.2694,0.0856,-0.00078,0]},"bpd":{"AoVA":["ln",0.111,-3.9474,0.9568,-0.1089,0.00491],"PVA":["ln",0.1251,-3.7118,0.95,-0.1084,0.00491],"TVA":["ln",0.1431,-3.2043,0.9325,-0.1016,0.00437],"MVA":["ln",0.1351,-3.3248,0.9699,-0.1069,0.00447],"MPA":["ln",0.1207,-3.8461,1.0486,-0.1278,0.00606],"AscAo":["ln",0.1454,-3.5165,0.9028,-0.1113,0.00555],"DscAo":["ln",0.1441,-2.8563,0.5808,-0.0569,0.00251],"AoI":["none",0.0359,-0.1064,0.1147,-0.0127,0.00075],"PDA":["none",0.0616,-0.2274,0.2229,-0.0286,0.00166],"LPA":["none",0.0351,-0.1345,0.1386,-0.0176,0.00105],"RPA":["sqrt",0.0392,0.2934,0.0416,0,0],"LVL":["sqrt",0.0936,0.2949,0.2176,-0.00514,0],"RVL":["sqrt",0.0995,0.2634,0.2067,-0.00431,0]},"fl":{"AoVA":["ln",0.1145,-2.8948,0.6748,-0.0765,0.00379],"PVA":["ln",0.1233,-2.7235,0.7101,-0.0858,0.00453],"TVA":["ln",0.1447,-2.1764,0.6743,-0.0743,0.00354],"MVA":["ln",0.1386,-2.2976,0.73,-0.0862,0.00407],"MPA":["ln",0.1209,-2.7348,0.7538,-0.1002,0.00576],"AscAo":["ln",0.1461,-2.5207,0.6271,-0.0835,0.00529],"DscAo":["ln",0.149,-2.0825,0.3306,-0.0139,0],"AoI":["none",0.035,0.0834,0.0366,0.0019,0],"PDA":["none",0.0612,-0.0161,0.1828,-0.0287,0.00234],"LPA":null,"RPA":["sqrt",0.0402,0.3308,0.0471,0,0],"LVL":["sqrt",0.0915,0.5182,0.2223,-0.0051,0],"RVL":["sqrt",0.095,0.4817,0.209,-0.0037,0]},"fw":{"AoVA":["ln",0.1207,-1.8479,0.00143,-6.55e-07,1.05e-10],"PVA":["ln",0.1334,-1.6102,0.00134,-5.87e-07,9.16e-11],"TVA":["ln",0.1491,-1.1276,0.00147,-6.7e-07,1.07e-10],"MVA":["ln",0.1444,-1.1707,0.00145,-6.88e-07,1.11e-10],"MPA":["ln",0.1275,-1.5764,0.00131,-5.92e-07,9.64e-11],"AscAo":["ln",0.1501,-1.5993,0.00124,-5.44e-07,8.79e-11],"DscAo":["ln",0.1382,-1.5487,0.00122,-5.41e-07,8.63e-11],"AoI":["none",0.0344,0.1444,0.000244,-9.46e-08,1.57e-11],"PDA":["none",0.0609,0.2331,0.000361,-1.51e-07,2.64e-11],"LPA":["none",0.034,0.1618,0.000209,-7.48e-08,1.24e-11],"RPA":["sqrt",0.0383,0.4154,0.000215,-8.41e-08,1.39e-11],"LVL":["sqrt",0.0897,0.8701,0.000965,-4.05e-07,6.39e-11],"RVL":["sqrt",0.0929,0.8122,0.000942,-3.89e-07,6.08e-11]}};
+  const KRI = [
+    ["AoVA", "Anel valvar aórtico", "Valvas"], ["PVA", "Anel valvar pulmonar", "Valvas"],
+    ["TVA", "Anel valvar tricúspide", "Valvas"], ["MVA", "Anel valvar mitral", "Valvas"],
+    ["MPA", "Tronco pulmonar", "Grandes vasos"], ["AscAo", "Aorta ascendente", "Grandes vasos"],
+    ["DscAo", "Aorta descendente", "Grandes vasos"], ["AoI", "Istmo aórtico", "Grandes vasos"],
+    ["PDA", "Canal arterial", "Grandes vasos"], ["LPA", "Artéria pulmonar esquerda", "Grandes vasos"],
+    ["RPA", "Artéria pulmonar direita", "Grandes vasos"],
+    ["LVL", "VE – comprimento", "Ventrículos"], ["RVL", "VD – comprimento", "Ventrículos"],
+  ];
+  // Resultado em mm. x: IG em semanas, DBP/fêmur em cm, peso em g.
+  function zKri(chave, base, x, medidaMm) {
+    const c = KRI_COEF[base][chave]; if (!c) return null;
+    const [tipo, r, c0, c1, c2, c3] = c, y = c0 + c1 * x + c2 * x * x + c3 * x * x * x;
+    const m = medidaMm == null ? null : medidaMm / 10;
+    let prev, lo, hi, z = null;
+    if (tipo === "ln") { prev = Math.exp(y); lo = Math.exp(y - 2 * r); hi = Math.exp(y + 2 * r); if (m) z = (Math.log(m) - y) / r; }
+    else if (tipo === "sqrt") { prev = y * y; lo = Math.max(0, y - 2 * r) ** 2; hi = (y + 2 * r) ** 2; if (m) z = (Math.sqrt(m) - y) / r; }
+    else { prev = y; lo = Math.max(0, y - 2 * r); hi = y + 2 * r; if (m) z = (m - y) / r; }
+    return { previsto: prev * 10, faixa: [lo * 10, hi * 10], z };
+  }
 
   // ───────── Pasquini et al., Ultrasound Obstet Gynecol 2007;29:628–633 (Tabela 1) ─────────
   // ln(esperado, mm) = m·ln(x) + c ; Z = [ln(medido) − ln(esperado)] / RMSE. x = IG em semanas ou fêmur em mm.
@@ -564,6 +591,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
       nota: "Schneider C, McCrindle BW, Carvalho JS, Hornberger LK, McCarthy KP, Daubeney PEF. Development of Z-scores for fetal cardiac dimensions from echocardiography. Ultrasound Obstet Gynecol 2005;26:599–605 (Tabelas 1 a 3). Medidas de borda interna a borda interna; vasos e valvas arteriais em sístole, valvas AV e ventrículos em diástole. IG em semanas completas. Arco aórtico e átrios não fazem parte deste estudo: para o arco, use Vigneswaran ou Pasquini." },
     vig: { curto: "Vigneswaran 2018", faixa: [13, 36],
       nota: "Vigneswaran TV, Akolekar R, Syngelaki A, Charakida M, Allan LD, Nicolaides KH, Zidere V, Simpson JM. Reference ranges for the size of the fetal cardiac outflow tracts from 13 to 36 weeks gestation: a single-center study of over 7000 cases. Circ Cardiovasc Imaging 2018;11:e007575 (Suplemento, Tabela 1). Medidas de borda interna a borda interna. Valvas aórtica e pulmonar em diástole, no maior diâmetro, com a valva fechada. Arco transverso distal (além da traqueia) e canal arterial no corte dos 3 vasos e traqueia, no maior diâmetro sistólico. IG em semanas e dias." },
+    kri: { curto: "Krishnan 2016", faixa: [18, 35], faixaTexto: "faixa recomendada pelos autores (18 a 35 semanas; dados de 12 a 39)",
+      nota: "Krishnan A, Pike JI, McCarter R, Fulgium AL, Wilson E, Donofrio MT, Sable CA. Predictive models for normal fetal cardiac structures. J Am Soc Echocardiogr 2016;29:1197–1206 (Tabelas 4A a 4D). 296 a 414 fetos por estrutura. Medidas de borda interna a borda interna; anéis aórtico e pulmonar em fim de sístole; anéis mitral e tricúspide e comprimentos ventriculares em fim de diástole. Aorta ascendente, istmo e aorta descendente no corte sagital do arco; tronco, canal e artérias pulmonares no corte sagital ou eixo curto. A IG deu o melhor ajuste para quase todas as estruturas (para o tronco pulmonar, o fêmur). A equação da artéria pulmonar esquerda por fêmur (Tabela 4C) foi omitida por erro na tabela publicada." },
     pas: { curto: "Pasquini 2007", faixa: [18, 37],
       nota: "Pasquini L, Mellander M, Seale A, Matsui H, Roughton M, Ho SY, Gardiner HM. Z-scores of the fetal aortic isthmus and duct: an aid to assessing arch hypoplasia. Ultrasound Obstet Gynecol 2007;29:628–633 (Tabela 1). 204 fetos (3 vasos e traqueia) e 190 (sagital), de 18+4 a 37+3 semanas. Istmo medido imediatamente antes da inserção do canal arterial; canal medido logo antes de entrar na aorta descendente. Os autores preferem o fêmur como base, por relacionar a medida ao tamanho do feto. A razão istmo/canal foi quase constante: média 0,99 (DP 0,13), 95% dos valores entre 0,74 e 1,23; quanto mais longe de 1, maior a chance de hipoplasia do arco ou coarctação." },
   };
@@ -573,13 +602,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
     const ig = igEm(ref, hojeIso()); return ig >= 0 ? { s: Math.floor(ig / 7), d: ig % 7 } : null;
   }
   // Base do cálculo: Schneider IG/fêmur/DBP; Pasquini IG/fêmur; Vigneswaran só IG.
-  const baseAtual = () => eco.ref === "vig" ? "ga" : eco.ref === "pas" ? eco.baseP : eco.base;
+  const baseAtual = () => eco.ref === "vig" ? "ga" : eco.ref === "pas" ? eco.baseP : eco.ref === "kri" ? eco.baseK : eco.base;
   // IG usada pelo modelo: Schneider = semanas completas; os demais = semanas + dias/7.
   const igModelo = () => eco.ref === "sch" ? eco.igSem : eco.igSem + eco.igDias / 7;
   // x: IG em semanas; fêmur/DBP em cm para Schneider e em mm para Pasquini.
   function xAtual() {
     const b = baseAtual();
     if (b === "ga") return igModelo();
+    if (b === "fw") return num(eco.fw);
     const mm = num(b === "fl" ? eco.fl : eco.bpd); if (!mm) return null;
     return eco.ref === "pas" ? mm : mm / 10;
   }
@@ -587,14 +617,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
   function seletorRef() {
     const dica = { sch: "Schneider 2005: 17 medidas (valvas, grandes vasos e ventrículos), por IG, fêmur ou DBP.",
       vig: "Vigneswaran 2018: vias de saída, arco transverso distal e canal arterial, 13 a 36 semanas, mais de 7.000 fetos. Por IG.",
+      kri: "Krishnan 2016: 13 medidas (anéis valvares, grandes vasos, istmo, canal, artérias pulmonares e comprimento dos ventrículos), por IG, DBP, fêmur ou peso fetal.",
       pas: "Pasquini 2007: istmo aórtico e canal arterial (3 vasos e traqueia) e istmo no corte sagital, por fêmur ou IG.",
       mce: "McElhinney 2009: escore para prever circulação biventricular após valvoplastia aórtica fetal na estenose aórtica com SHCE em evolução." }[eco.ref];
     return `<h2>Calculadora</h2>
         <div class="seg seg4" role="group" aria-label="Calculadora">
           <button data-r="sch" aria-pressed="${eco.ref === "sch"}">Schneider</button>
+          <button data-r="kri" aria-pressed="${eco.ref === "kri"}">Krishnan</button>
           <button data-r="vig" aria-pressed="${eco.ref === "vig"}">Vigneswaran</button>
           <button data-r="pas" aria-pressed="${eco.ref === "pas"}">Pasquini</button>
-          <button data-r="mce" aria-pressed="${eco.ref === "mce"}">Escore EAo</button>
+          <button data-r="mce" aria-pressed="${eco.ref === "mce"}" class="span2">Escore EAo (McElhinney)</button>
         </div>
         <p class="base-hint">${dica}</p>`;
   }
@@ -613,13 +645,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
     const foraFaixa = porIG && (igModelo() < R.faixa[0] || igModelo() > R.faixa[1]);
     const grupos = eco.ref === "vig" ? ["Valvas (em diástole)", "Arco e canal (3 vasos e traqueia)"]
       : eco.ref === "pas" ? ["Corte dos 3 vasos e traqueia", "Corte sagital"]
+      : eco.ref === "kri" ? ["Valvas", "Grandes vasos", "Ventrículos"]
       : [...new Set(ESTRUTURAS.map(s => s[2]))];
     const linhasDe = g => eco.ref === "vig"
       ? VIG.filter(v => (v[0] === "av" || v[0] === "pv") === g.startsWith("Valvas")).map(v => linhaZ(v[0], v[1], false)).join("") + (g.startsWith("Arco") ? linhaRazao("razao", "Razão DTAA / canal") : "")
       : eco.ref === "pas"
       ? PAS.filter(p => (p[2] === "3vt") === g.includes("3 vasos")).map(p => linhaZ(p[0], p[1], false)).join("") + (g.includes("3 vasos") ? linhaRazao("razaoP", "Razão istmo / canal") : "")
+      : eco.ref === "kri"
+      ? KRI.filter(k => k[2] === g).map(k => linhaZ(k[0], k[1], false)).join("")
       : ESTRUTURAS.filter(s => s[2] === g).map(s => linhaZ(s[0], s[1], s[3])).join("");
-    const botoesBase = eco.ref === "sch" ? [["ga", "IG"], ["fl", "Fêmur"], ["bpd", "DBP"]] : eco.ref === "pas" ? [["fl", "Fêmur"], ["ga", "IG"]] : null;
+    const botoesBase = eco.ref === "sch" ? [["ga", "IG"], ["fl", "Fêmur"], ["bpd", "DBP"]] : eco.ref === "pas" ? [["fl", "Fêmur"], ["ga", "IG"]] : eco.ref === "kri" ? [["ga", "IG"], ["bpd", "DBP"], ["fl", "Fêmur"], ["fw", "Peso"]] : null;
 
     el.innerHTML = `
       <div class="base">
@@ -638,10 +673,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
           </div>
           ${doApp && !igIgualApp ? `<button class="ghost" id="igUsarApp">Usar IG da gestação (${doApp.s}s ${doApp.d}d)</button>` : ""}
           <p class="base-hint">${igIgualApp ? "Preenchido com a idade gestacional de hoje, calculada na aba Gestação." : comDias ? "Este estudo aceita semanas e dias." : "Este estudo usa a IG em semanas completas."}</p>
-          ${foraFaixa ? `<div class="alert">Fora da faixa do estudo (${R.faixa[0]} a ${R.faixa[1]} semanas). Interprete com cautela.</div>` : ""}
+          ${foraFaixa ? `<div class="alert">Fora da ${R.faixaTexto || `faixa do estudo (${R.faixa[0]} a ${R.faixa[1]} semanas)`}. Interprete com cautela.</div>` : ""}
         ` : `
-          <div class="base-row"><label for="xBase" class="unit">${b === "fl" ? "Comprimento do fêmur" : "DBP"}</label>
-            <span><input id="xBase" inputmode="decimal" placeholder="ex.: ${b === "fl" ? "40" : "55"}" value="${esc(b === "fl" ? eco.fl : eco.bpd)}"> <span class="unit">mm</span></span></div>
+          <div class="base-row"><label for="xBase" class="unit">${b === "fl" ? "Comprimento do fêmur" : b === "fw" ? "Peso fetal estimado" : "DBP"}</label>
+            <span><input id="xBase" inputmode="decimal" placeholder="ex.: ${b === "fl" ? "40" : b === "fw" ? "500" : "55"}" value="${esc(b === "fl" ? eco.fl : b === "fw" ? eco.fw : eco.bpd)}"> <span class="unit">${b === "fw" ? "g" : "mm"}</span></span></div>
           <p class="base-hint" id="dicaX"></p>
         `}
       </div>
@@ -660,15 +695,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
     `;
 
     ligarSeletor(el);
-    el.querySelectorAll("[data-b]").forEach(bt => bt.onclick = () => { if (eco.ref === "pas") eco.baseP = bt.dataset.b; else eco.base = bt.dataset.b; salvarEco(); renderEco(); });
+    el.querySelectorAll("[data-b]").forEach(bt => bt.onclick = () => { if (eco.ref === "pas") eco.baseP = bt.dataset.b; else if (eco.ref === "kri") eco.baseK = bt.dataset.b; else eco.base = bt.dataset.b; salvarEco(); renderEco(); });
     const im = el.querySelector("#igMenos");
     if (im) { im.onclick = () => { eco.igSem = Math.max(10, eco.igSem - 1); salvarEco(); renderEco(); }; el.querySelector("#igMais").onclick = () => { eco.igSem = Math.min(42, eco.igSem + 1); salvarEco(); renderEco(); }; }
     const dm = el.querySelector("#dMenosE");
     if (dm) { dm.disabled = eco.igDias <= 0; dm.onclick = () => { eco.igDias--; salvarEco(); renderEco(); }; const dp = el.querySelector("#dMaisE"); dp.disabled = eco.igDias >= 6; dp.onclick = () => { eco.igDias++; salvarEco(); renderEco(); }; }
     const ua = el.querySelector("#igUsarApp"); if (ua) ua.onclick = () => { eco.igSem = doApp.s; eco.igDias = doApp.d; salvarEco(); renderEco(); };
     const xb = el.querySelector("#xBase");
-    const guardaX = () => { if (b === "fl") eco.fl = xb.value; else eco.bpd = xb.value; salvarEco(); };
-    const dicaX = () => { const d = el.querySelector("#dicaX"); if (d) d.textContent = !xAtual() ? "Informe a medida para calcular." : eco.ref === "pas" ? "Base preferida pelos autores." : ""; };
+    const guardaX = () => { if (b === "fl") eco.fl = xb.value; else if (b === "fw") eco.fw = xb.value; else eco.bpd = xb.value; salvarEco(); };
+    const dicaX = () => { const d = el.querySelector("#dicaX"); if (d) d.textContent = !xAtual() ? "Informe a medida para calcular." : eco.ref === "pas" ? "Base preferida pelos autores." : eco.ref === "kri" && b === "fw" ? "Peso estimado pela fórmula de Hadlock, como no estudo." : ""; };
     if (xb) { xb.oninput = () => { guardaX(); dicaX(); atualizarLinhas(); }; dicaX(); }
     el.querySelectorAll(".zrow input").forEach(inp => inp.oninput = () => { medidas()[inp.dataset.k] = inp.value; salvarEco(); atualizarLinhas(); });
     el.querySelector("#limparEco").onclick = () => {
@@ -703,6 +738,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
     const v = num(medidas()[k]);
     if (eco.ref === "vig") { const r = zVig(k, x, v); return { area: false, v, previsto: r.previsto, faixa: r.faixa, z: r.z }; }
     if (eco.ref === "pas") { const r = zPas(k, baseAtual(), x, v); return { area: false, v, previsto: r.previsto, faixa: r.faixa, z: r.z }; }
+    if (eco.ref === "kri") { const r = zKri(k, baseAtual(), x, v); return r ? { area: false, v, previsto: r.previsto, faixa: r.faixa, z: r.z } : { indisponivel: true }; }
     const s = ESTRUTURAS.find(e => e[0] === k), area = s[3];
     const p = previsto(k, eco.base, x), r = v == null ? null : zScore(k, eco.base, x, area ? v : v / 10);
     const u = n => area ? n : n * 10;
@@ -724,6 +760,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
     const c = calcLinha(k);
     zc.className = "zc"; zc.textContent = "—"; ex.textContent = "";
     if (!c) return;
+    if (c.indisponivel) { ex.textContent = "Sem equação válida por fêmur (erro na Tabela 4C publicada). Use IG, DBP ou peso."; return; }
     const conv = n => c.area ? fmt(n, 2) + " cm²" : fmt(n, 1) + " mm";
     ex.textContent = `Esperado ${conv(c.previsto)} · normal (Z ±2): ${conv(c.faixa[0])} a ${conv(c.faixa[1])}`;
     if (c.z != null) { zc.textContent = fmtZ(c.z); zc.classList.add(classeZ(c.z)); }
@@ -748,19 +785,21 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
   }
   function atualizarLinhas() {
     if (eco.ref === "mce") return;
-    (eco.ref === "vig" ? VIG.map(v => v[0]) : eco.ref === "pas" ? PAS.map(p => p[0]) : ESTRUTURAS.map(s => s[0])).forEach(atualizarLinha);
+    (eco.ref === "vig" ? VIG.map(v => v[0]) : eco.ref === "pas" ? PAS.map(p => p[0]) : eco.ref === "kri" ? KRI.map(k => k[0]) : ESTRUTURAS.map(s => s[0])).forEach(atualizarLinha);
     atualizarRazao(); atualizarRazaoP();
   }
 
   function textoBase() {
     const b = baseAtual();
     if (b === "ga") return eco.ref === "sch" ? `IG ${eco.igSem} semanas` : `IG ${eco.igSem}s ${eco.igDias}d`;
+    if (b === "fw") { const g = num(eco.fw); return `Peso fetal estimado ${g ? fmt(g, 0) : "?"} g`; }
     const mm = num(b === "fl" ? eco.fl : eco.bpd);
     return `${b === "fl" ? "Fêmur" : "DBP"} ${mm ? fmt(mm, 1) : "?"} mm`;
   }
   async function copiarResumo() {
     const lista = eco.ref === "vig" ? VIG.map(v => [v[0], v[1], false])
       : eco.ref === "pas" ? PAS.map(p => [p[0], `${p[1]} (${p[2] === "3vt" ? "3 vasos e traqueia" : "sagital"})`, false])
+      : eco.ref === "kri" ? KRI.map(k => [k[0], k[1], false])
       : ESTRUTURAS.map(s => [s[0], s[1], s[3]]);
     const linhas = lista.map(([k, nome, area]) => {
       const c = calcLinha(k); if (!c || c.z == null) return null;
@@ -775,7 +814,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
       if (r) linhas.push(`Razão istmo/canal: ${fmt(r, 2)} (normal ${fmt(PAS_RAZAO.min, 2)} a ${fmt(PAS_RAZAO.max, 2)})`);
     }
     if (!linhas.length) { toast("Preencha ao menos uma medida"); return; }
-    const b = baseAtual(), base = b === "ga" ? "IG" : b === "fl" ? "fêmur" : "DBP";
+    const b = baseAtual(), base = b === "ga" ? "IG" : b === "fl" ? "fêmur" : b === "fw" ? "peso fetal" : "DBP";
     const txt = `Eco fetal – Z-scores (${REFS[eco.ref].curto}, por ${base})\n${textoBase()}\n` + linhas.join("\n");
     try { await navigator.clipboard.writeText(txt); toast("Resumo copiado"); }
     catch (_) {
@@ -882,7 +921,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
   document.getElementById("tabEco").onclick = () => mudarAba("eco");
 
   // Exposto só para conferência do cálculo.
-  window.FetoscorCalc = { igEm, dpp, dumEstimada, referenciaAuto, discrepancia, isoDe, zScore, ESTRUTURAS, zVig, zVigRazao, VIG, escoreMcE, zPas, PAS };
+  window.FetoscorCalc = { igEm, dpp, dumEstimada, referenciaAuto, discrepancia, isoDe, zScore, ESTRUTURAS, zVig, zVigRazao, VIG, escoreMcE, zPas, PAS, zKri, KRI_COEF };
   render();
 })();
 </script>
