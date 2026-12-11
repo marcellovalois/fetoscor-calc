@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF8F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1517" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fetoscor calc">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="Calculadora gestacional: idade gestacional atual a partir de exames anteriores.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>html,body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}</style>
+<title>Fetoscor calc</title>
+<meta name="claude:search" content="Calculadora gestacional em português: a partir de ultrassons anteriores ou da DUM, mostra a idade gestacional em semanas e dias, a DPP e a linha dos trimestres. Uma segunda aba calcula Z-scores do ecocardiograma fetal pelas referências de Schneider 2005, Vigneswaran 2018 e Pasquini 2007, e o escore de McElhinney 2009 para valvoplastia aórtica fetal. Visual de app de celular em tons de rosa e verde-água.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap">
+<style>
+/* Layout: uma coluna estreita, como um app de celular — resultado no topo, exames embaixo, botão fixo de adicionar. */
+:root {
+  --bg: #FFF8F5;
+  --surface: #FFFFFF;
+  --coral: #C9566C;
+  --coral-soft: #FFE3E8;
+  --on-coral-soft: #5A1A26;
+  --teal: #2F8583;
+  --teal-soft: #D8F1EF;
+  --on-teal-soft: #0F3B3A;
+  --ink: #2A1E21;
+  --muted: #76656A;
+  --line: #EBDADC;
+  --tri1: #F4A3B4;
+  --tri2: #F2BE6E;
+  --tri3: #7CC7C2;
+  --danger: #B3261E;
+  --track: #FFFFFF;
+  --shadow: 0 6px 24px rgba(90, 26, 38, .10);
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1C1517; --surface: #261D20; --coral: #FFB1BF; --coral-soft: #4E2530; --on-coral-soft: #FFE3E8;
+    --teal: #8FD3CF; --teal-soft: #1F4240; --on-teal-soft: #D8F1EF; --ink: #F5E9EB; --muted: #BCA9AE;
+    --line: #3E3034; --danger: #FFB4AB; --track: #2E2427; --shadow: 0 6px 24px rgba(0,0,0,.35); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1C1517; --surface: #261D20; --coral: #FFB1BF; --coral-soft: #4E2530; --on-coral-soft: #FFE3E8;
+  --teal: #8FD3CF; --teal-soft: #1F4240; --on-teal-soft: #D8F1EF; --ink: #F5E9EB; --muted: #BCA9AE;
+  --line: #3E3034; --danger: #FFB4AB; --track: #2E2427; --shadow: 0 6px 24px rgba(0,0,0,.35); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.45; -webkit-tap-highlight-color: transparent; }
+.app { max-width: 480px; margin: 0 auto; padding-inline: 16px; padding-block: 8px 112px; display: flex; flex-direction: column; gap: 14px; }
+header.top { display: flex; align-items: center; justify-content: center; padding-block: 10px 2px; }
+header.top h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; letter-spacing: .01em; }
+header.top h1 span { color: var(--coral); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+/* Resultado */
+.hero { background: var(--coral-soft); color: var(--on-coral-soft); border-radius: 28px; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid color-mix(in srgb, var(--on-coral-soft) 25%, transparent); background: transparent; border-radius: 999px; padding: 6px 14px; font-size: .9rem; font-weight: 600; }
+.ring { position: relative; width: 210px; height: 210px; max-width: 100%; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring .track { stroke: var(--track); }
+.ring .bar { transition: stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1); }
+.ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.big { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 2px; }
+.big .w { font-size: 4rem; line-height: 1; }
+.big .d { font-size: 2.1rem; margin-left: 8px; }
+.big small { font-family: var(--font-body); font-size: 1.1rem; font-weight: 600; opacity: .8; }
+.of40 { font-size: .8rem; opacity: .75; }
+.ext { font-size: 1.05rem; font-weight: 600; text-align: center; }
+.tri { width: 100%; }
+.tri-bar { position: relative; height: 22px; }
+.tri-bar .segs { position: absolute; top: 6px; left: 0; right: 0; height: 10px; border-radius: 5px; overflow: hidden; display: flex; }
+.tri-bar .segs i { display: block; height: 100%; }
+.tri-bar .dot { position: absolute; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--coral); border: 4px solid var(--surface); transition: left .9s cubic-bezier(.2,.8,.2,1); }
+.tri-labels { display: flex; margin-top: 6px; font-size: .8rem; }
+.tri-labels span { text-align: center; opacity: .7; }
+.tri-labels span.on { opacity: 1; font-weight: 700; }
+.fruit { display: flex; align-items: center; gap: 12px; background: color-mix(in srgb, var(--surface) 70%, transparent); border-radius: 16px; padding: 10px 16px; font-size: .95rem; width: 100%; }
+.fruit b { font-size: 1.9rem; line-height: 1; }
+.warn { color: var(--danger); font-weight: 700; }
+.linkbtn { background: none; border: 0; color: var(--coral); font-weight: 700; padding: 4px 8px; }
+
+.minis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mini { background: var(--teal-soft); color: var(--on-teal-soft); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mini .lbl { font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; opacity: .85; }
+.mini .val { font-family: var(--font-display); font-weight: 600; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.mini .sub { font-size: .82rem; opacity: .8; }
+.mini svg { width: 22px; height: 22px; color: var(--teal); margin-bottom: 6px; }
+
+.sec-title { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.sec-title h2 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.sec-title p { margin: 0; font-size: .85rem; color: var(--muted); }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.exam { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 12px 8px 12px 14px; text-align: left; width: 100%; }
+.exam.ref { border: 2px solid var(--coral); }
+.exam .ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+.exam .ic.us { background: var(--teal-soft); color: var(--teal); }
+.exam .ic.dum { background: var(--coral-soft); color: var(--coral); }
+.exam .ic svg { width: 22px; height: 22px; }
+.exam .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.exam .name { font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.badge { background: var(--coral); color: var(--surface); font-size: .68rem; font-weight: 700; padding: 2px 7px; border-radius: 8px; text-transform: uppercase; letter-spacing: .05em; }
+.exam .meta { font-size: .92rem; font-variant-numeric: tabular-nums; }
+.exam .diff { font-size: .82rem; color: var(--muted); }
+.exam .diff.ok { color: var(--teal); }
+.exam .diff.bad { color: var(--danger); font-weight: 600; }
+.del { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.del svg { width: 20px; height: 20px; }
+.note { font-size: .78rem; color: var(--muted); display: flex; gap: 6px; margin-top: 10px; }
+
+.fab { position: fixed; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--coral); color: var(--surface); border: 0; border-radius: 18px; padding: 16px 22px; font-weight: 700; display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow); }
+.fab svg { width: 20px; height: 20px; }
+@media (min-width: 520px) { .fab { right: calc(50% - 224px); } }
+
+/* Tela vazia */
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding-block: 48px 24px; }
+.empty .bubble { width: 132px; height: 132px; border-radius: 50%; background: var(--coral-soft); display: grid; place-items: center; font-size: 4.2rem; }
+.empty h2 { margin: 0; font-family: var(--font-display); font-size: 1.8rem; }
+.empty p { margin: 0; color: var(--muted); max-width: 34ch; text-wrap: pretty; }
+.primary { background: var(--coral); color: var(--surface); border: 0; border-radius: 16px; padding: 14px 26px; font-weight: 700; display: inline-flex; gap: 8px; align-items: center; }
+.ghost { background: transparent; border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; font-weight: 600; }
+.sample { font-size: .85rem; color: var(--coral); background: none; border: 0; text-decoration: underline; font-weight: 600; }
+
+/* Diálogo */
+.scrim { position: fixed; inset: 0; background: rgba(28,21,23,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+@media (min-width: 520px) { .scrim { align-items: center; } }
+.sheet { background: var(--surface); width: 100%; max-width: 480px; border-radius: 28px 28px 0 0; padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 16px; max-height: 92%; overflow-y: auto; }
+@media (min-width: 520px) { .sheet { border-radius: 28px; } }
+.sheet h3 { margin: 0; font-family: var(--font-display); font-size: 1.4rem; text-align: center; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 11px; font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--coral-soft); color: var(--on-coral-soft); }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: .85rem; font-weight: 700; }
+.field input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; width: 100%; min-height: 48px; }
+.steppers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stepper { background: var(--bg); border-radius: 16px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.stepper span { font-size: .8rem; font-weight: 600; color: var(--muted); }
+.stepper .row { display: flex; align-items: center; gap: 4px; }
+.stepper button { width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--surface); font-size: 1.4rem; font-weight: 700; line-height: 1; }
+.stepper button:disabled { opacity: .35; }
+.stepper output { min-width: 40px; text-align: center; font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.help { margin: 0; font-size: .85rem; color: var(--muted); }
+.err { margin: 0; font-size: .85rem; color: var(--danger); font-weight: 600; }
+.actions { display: flex; gap: 10px; justify-content: flex-end; }
+.actions .primary { padding: 12px 24px; }
+.textbtn { background: none; border: 0; padding: 12px 16px; font-weight: 700; color: var(--coral); }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); border-radius: 14px; padding: 10px 10px 10px 16px; display: flex; align-items: center; gap: 12px; z-index: 20; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
+.toast button { background: none; border: 0; color: var(--coral-soft); font-weight: 700; padding: 6px 10px; }
+@media (prefers-reduced-motion: reduce) { .ring .bar, .tri-bar .dot { transition: none; } }
+
+/* Abas */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 4px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; }
+.tabs button { border: 0; background: transparent; border-radius: 12px; padding: 10px 8px; font-weight: 700; color: var(--muted); }
+.tabs button[aria-selected="true"] { background: var(--coral-soft); color: var(--on-coral-soft); }
+
+/* Eco fetal */
+.eco { display: flex; flex-direction: column; gap: 14px; }
+.base { background: var(--teal-soft); color: var(--on-teal-soft); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.base h2 { margin: 0; font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; }
+.base .seg { background: var(--surface); }
+.base .seg button[aria-pressed="true"] { background: var(--teal); color: var(--surface); }
+.base-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.base-row .stepper { background: var(--surface); }
+.base-hint { margin: 0; font-size: .82rem; opacity: .85; }
+.base input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; width: 9.5em; min-height: 48px; font-variant-numeric: tabular-nums; }
+.base .unit { font-weight: 700; }
+.alert { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); color: var(--danger); border-radius: 12px; padding: 8px 12px; font-size: .85rem; font-weight: 600; }
+.grp h3 { margin: 6px 0 8px; font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.zlist { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+.zrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.zrow:first-child { border-top: 0; }
+.zrow .nm { font-weight: 700; font-size: .95rem; min-width: 0; }
+.zrow .nm small { display: block; font-weight: 400; color: var(--muted); font-size: .78rem; }
+.zrow input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; width: 5.2em; min-height: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+.zrow .zc { min-width: 4.6em; text-align: center; border-radius: 10px; padding: 6px 4px; font-weight: 800; font-variant-numeric: tabular-nums; font-size: .95rem; background: var(--bg); color: var(--muted); }
+.zc.ok { background: var(--teal-soft); color: var(--on-teal-soft); }
+.zc.mid { background: color-mix(in srgb, var(--tri2) 35%, var(--surface)); color: var(--ink); }
+.zc.bad { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); color: var(--danger); }
+.zrow .exp { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 8px; flex-wrap: wrap; font-size: .78rem; }
+.legend span { border-radius: 8px; padding: 3px 8px; font-weight: 700; }
+.eco-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.ref-note { font-size: .78rem; color: var(--muted); margin: 0; }
+.seg4 { grid-template-columns: 1fr 1fr; border-radius: 16px; }
+.seg4 button:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+.mce-res { display: flex; align-items: center; gap: 16px; border-radius: 24px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); }
+.mce-res.ok { background: var(--teal-soft); color: var(--on-teal-soft); border-color: transparent; }
+.mce-res.bad { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); border-color: transparent; }
+.mce-num { display: flex; align-items: baseline; gap: 4px; font-family: var(--font-display); flex: none; }
+.mce-num b { font-size: 3.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.mce-num span { font-size: 1.2rem; opacity: .7; }
+.mce-txt { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; min-width: 0; }
+.mce-txt strong { font-size: 1.05rem; }
+.mce-alerta { color: var(--danger); font-weight: 600; }
+</style>
+</head>
+<body>
+
+
+<div class="app" id="app">
+  <header class="top"><h1>Fetoscor <span>calc</span></h1></header>
+  <nav class="tabs" role="tablist" aria-label="Seções">
+    <button role="tab" id="tabGest" aria-selected="true" aria-controls="main">Gestação</button>
+    <button role="tab" id="tabEco" aria-selected="false" aria-controls="eco">Eco fetal · Z-score</button>
+  </nav>
+  <main id="main"></main>
+  <section id="eco" class="eco" hidden></section>
+</div>
+<button class="fab" id="fab" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Adicionar exame</button>
+<div id="modal"></div>
+<div id="toastHost"></div>
+
+<script>
+(() => {
+  // ───────── Cálculo (mesma regra do app Android) ─────────
+  const DIA = 86400000, GESTACAO = 280;
+  const diaDe = iso => { const [y, m, d] = iso.split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / DIA); };
+  const isoDe = n => new Date(n * DIA).toISOString().slice(0, 10);
+  const hojeIso = () => { const t = new Date(); return isoDe(Math.round(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / DIA)); };
+  const br = iso => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
+
+  const idadeNoExame = e => e.semanas * 7 + e.dias;
+  const dumEstimada = e => diaDe(e.data) - idadeNoExame(e);
+  const dpp = e => dumEstimada(e) + GESTACAO;
+  const igEm = (e, iso) => diaDe(iso) - dumEstimada(e);
+  const discrepancia = (e, ref) => dpp(e) - dpp(ref);
+  function referenciaAuto(lista) {
+    const usg = lista.filter(e => e.tipo === "USG").sort((a, b) => idadeNoExame(a) - idadeNoExame(b) || diaDe(a.data) - diaDe(b.data));
+    if (usg.length) return usg[0];
+    const dum = lista.filter(e => e.tipo === "DUM").sort((a, b) => diaDe(b.data) - diaDe(a.data));
+    return dum[0] || null;
+  }
+  const trimestre = dias => dias < 98 ? 1 : dias < 196 ? 2 : 3;
+  const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+
+  const FRUTAS = [[4,"🌱","uma semente de papoula"],[5,"🌰","uma semente de gergelim"],[6,"🫘","uma lentilha"],[7,"🫐","um mirtilo"],[8,"🍇","uma uva"],[9,"🍒","uma cereja"],[10,"🍓","um morango"],[11,"🍋","um limão pequeno"],[12,"🥝","um kiwi"],[13,"🍑","um pêssego"],[15,"🍎","uma maçã"],[17,"🥑","um abacate"],[19,"🫑","um pimentão"],[21,"🍌","uma banana"],[23,"🌽","uma espiga de milho"],[26,"🥭","uma manga grande"],[29,"🥦","um brócolis"],[32,"🥥","um coco"],[35,"🍍","um abacaxi"],[38,"🍈","um melão"],[99,"🍉","uma melancia"]];
+  const fruta = s => s < 4 ? null : FRUTAS.find(f => s <= f[0]);
+
+  // ───────── Estado salvo no aparelho ─────────
+  const CHAVE = "fetoscor-calc-v1";
+  let estado = { exames: [], refManual: null };
+  try { const s = JSON.parse(localStorage.getItem(CHAVE)); if (s && Array.isArray(s.exames)) estado = s; } catch (_) {}
+  const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch (_) {} };
+  let dataAlvo = hojeIso();
+  let aba = "gest";
+
+  // ───────── Ícones ─────────
+  const ICON = {
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    baby: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M5 21c1-4 4-6 7-6s6 2 7 6"/></svg>',
+    drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>',
+    wave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 3 10 3-7 2 2h4"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    info: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>'
+  };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // ───────── Telas ─────────
+  const main = document.getElementById("main"), fab = document.getElementById("fab");
+
+  function referencia() {
+    return estado.exames.find(e => e.id === estado.refManual) || referenciaAuto(estado.exames);
+  }
+
+  function render() {
+    const ref = referencia();
+    fab.hidden = !ref || aba !== "gest";
+    if (!ref) { main.innerHTML = telaVazia(); ligarVazia(); return; }
+
+    const ig = igEm(ref, dataAlvo), ehHoje = dataAlvo === hojeIso();
+    const s = Math.floor(ig / 7), d = ig % 7;
+    const prog = Math.max(0, Math.min(1, ig / GESTACAO));
+    const tri = trimestre(ig), corTri = ["var(--tri1)", "var(--tri2)", "var(--tri3)"][tri - 1];
+    const R = 88, C = 2 * Math.PI * R;
+    const fr = ig >= 0 ? fruta(s) : null;
+    const dppDia = dpp(ref), faltam = dppDia - diaDe(dataAlvo);
+    const lista = [...estado.exames].sort((a, b) => diaDe(a.data) - diaDe(b.data));
+
+    main.innerHTML = `
+      <section class="hero" aria-live="polite">
+        <button class="chip" id="trocarData">${ICON.cal.replace("<svg", '<svg width="16" height="16"')} ${ehHoje ? "Hoje, " : ""}${br(dataAlvo)}</button>
+        ${ig < 0 ? `<p class="ext">Esta data é anterior ao início da gestação.</p>` : `
+        <div class="ring">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="track" cx="100" cy="100" r="${R}" fill="none" stroke-width="16"/>
+            <circle class="bar" cx="100" cy="100" r="${R}" fill="none" stroke="${corTri}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-alvo="${C * (1 - prog)}"/>
+          </svg>
+          <div class="center">
+            <div class="big"><span class="w">${s}</span><small>s</small><span class="d">${d}</span><small>d</small></div>
+            <div class="of40">de 40 semanas</div>
+          </div>
+        </div>
+        <div class="ext">${plural(s, "semana", "semanas")} e ${plural(d, "dia", "dias")} · ${tri}º trimestre</div>
+        <div class="tri" aria-hidden="true">
+          <div class="tri-bar">
+            <div class="segs"><i style="flex:14;background:var(--tri1)"></i><i style="flex:14;background:var(--tri2)"></i><i style="flex:12;background:var(--tri3)"></i></div>
+            <div class="dot" style="left:0" data-alvo="${prog}"></div>
+          </div>
+          <div class="tri-labels"><span style="flex:14" class="${tri === 1 ? "on" : ""}">1º tri</span><span style="flex:14" class="${tri === 2 ? "on" : ""}">2º tri</span><span style="flex:12" class="${tri === 3 ? "on" : ""}">3º tri</span></div>
+        </div>
+        ${fr ? `<div class="fruit"><b>${fr[1]}</b><span>O bebê tem mais ou menos o tamanho de ${fr[2]}</span></div>` : ""}
+        ${ig > 294 ? `<div class="warn">⚠️ Acima de 42 semanas</div>` : ""}`}
+        ${ehHoje ? "" : `<button class="linkbtn" id="voltarHoje">Voltar para hoje</button>`}
+      </section>
+
+      <section class="minis">
+        <div class="mini">${ICON.baby}<span class="lbl">Data provável do parto</span><span class="val">${br(isoDe(dppDia))}</span>${faltam > 0 ? `<span class="sub">faltam ${plural(faltam, "dia", "dias")}</span>` : ""}</div>
+        <div class="mini">${ICON.cal}<span class="lbl">DUM estimada</span><span class="val">${br(isoDe(dumEstimada(ref)))}</span><span class="sub">base: ${ref.tipo === "USG" ? "ultrassom" : "DUM"}</span></div>
+      </section>
+
+      <section>
+        <div class="sec-title"><h2>Exames anteriores</h2><p>Toque em um exame para usá-lo como referência do cálculo.</p></div>
+        <div class="list" style="margin-top:10px">
+          ${lista.map(e => cartao(e, ref)).join("")}
+        </div>
+        ${estado.refManual ? `<button class="linkbtn" id="auto" style="margin-top:6px">Voltar à escolha automática</button>` : ""}
+        <p class="note">${ICON.info}<span>Ferramenta de apoio. O cálculo usa o ultrassom mais precoce como referência. Não substitui a avaliação do seu médico ou enfermeira obstetra.</span></p>
+      </section>`;
+
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const bar = main.querySelector(".ring .bar"); if (bar) bar.style.strokeDashoffset = bar.dataset.alvo;
+      const dot = main.querySelector(".tri-bar .dot"); if (dot) dot.style.left = `calc((100% - 22px) * ${dot.dataset.alvo})`;
+    }));
+
+    main.querySelector("#trocarData").onclick = () => abrirData();
+    const vh = main.querySelector("#voltarHoje"); if (vh) vh.onclick = () => { dataAlvo = hojeIso(); render(); };
+    const au = main.querySelector("#auto"); if (au) au.onclick = () => { estado.refManual = null; salvar(); render(); };
+    main.querySelectorAll(".exam").forEach(el => el.onclick = ev => {
+      const id = el.dataset.id;
+      if (ev.target.closest(".del")) { excluir(id); return; }
+      estado.refManual = id; salvar(); render();
+    });
+  }
+
+  function cartao(e, ref) {
+    const ehRef = e.id === ref.id;
+    let diff = "";
+    if (!ehRef) {
+      const x = discrepancia(e, ref), a = Math.abs(x);
+      diff = x === 0 ? `<span class="diff ok">✓ Concordante com a referência</span>`
+        : a < 7 ? `<span class="diff">≈ Diferença de ${plural(a, "dia", "dias")} na DPP</span>`
+        : `<span class="diff bad">⚠ Diferença de ${a} dias na DPP</span>`;
+    }
+    const us = e.tipo === "USG";
+    return `<div class="exam ${ehRef ? "ref" : ""}" data-id="${e.id}" role="button" tabindex="0" aria-label="Usar ${us ? "ultrassom" : "DUM"} de ${br(e.data)} como referência">
+      <span class="ic ${us ? "us" : "dum"}">${us ? ICON.wave : ICON.drop}</span>
+      <span class="txt">
+        <span class="name">${esc(e.descricao || (us ? "Ultrassom" : "DUM (última menstruação)"))}${ehRef ? `<span class="badge">referência</span>` : ""}</span>
+        <span class="meta">${br(e.data)}${us ? ` · ${e.semanas}s ${e.dias}d no exame` : ""}</span>
+        ${diff}
+      </span>
+      <button class="del" aria-label="Excluir exame">${ICON.trash}</button>
+    </div>`;
+  }
+
+  function telaVazia() {
+    return `<section class="empty">
+      <div class="bubble" aria-hidden="true">🤰</div>
+      <h2>Bem-vinda!</h2>
+      <p>Informe um ultrassom anterior (data e idade gestacional do laudo) ou a data da última menstruação. Vamos calcular quantas semanas a gestação tem hoje.</p>
+      <button class="primary" id="primeiro">${ICON.cal.replace("<svg", '<svg width="18" height="18"')} Adicionar primeiro exame</button>
+      <button class="sample" id="exemplo">Ver um exemplo</button>
+    </section>`;
+  }
+  function ligarVazia() {
+    main.querySelector("#primeiro").onclick = () => abrirNovo();
+    main.querySelector("#exemplo").onclick = () => {
+      const h = diaDe(hojeIso());
+      estado.exames = [
+        { id: "ex1", tipo: "USG", descricao: "USG transvaginal (exemplo)", data: isoDe(h - 93), semanas: 8, dias: 3 },
+        { id: "ex2", tipo: "USG", descricao: "USG morfológico (exemplo)", data: isoDe(h - 10), semanas: 20, dias: 3 },
+        { id: "ex3", tipo: "DUM", descricao: "DUM informada (exemplo)", data: isoDe(h - 93 - 61), semanas: 0, dias: 0 }
+      ];
+      estado.refManual = null; salvar(); render();
+      toast("Exemplo carregado");
+    };
+  }
+
+  // ───────── Excluir com desfazer ─────────
+  let toastTimer;
+  function toast(msg, acao, fn) {
+    const host = document.getElementById("toastHost");
+    clearTimeout(toastTimer);
+    host.innerHTML = `<div class="toast" role="status"><span>${msg}</span>${acao ? `<button>${acao}</button>` : ""}</div>`;
+    if (acao) host.querySelector("button").onclick = () => { host.innerHTML = ""; fn(); };
+    toastTimer = setTimeout(() => host.innerHTML = "", acao ? 5000 : 3500);
+  }
+  function excluir(id) {
+    const i = estado.exames.findIndex(e => e.id === id); if (i < 0) return;
+    const [ex] = estado.exames.splice(i, 1), eraRef = estado.refManual === id;
+    if (eraRef) estado.refManual = null;
+    salvar(); render();
+    toast("Exame excluído", "Desfazer", () => { estado.exames.push(ex); if (eraRef) estado.refManual = id; salvar(); render(); });
+  }
+
+  // ───────── Diálogos ─────────
+  const modal = document.getElementById("modal");
+  const fechar = () => { modal.innerHTML = ""; };
+  const limparToast = () => { clearTimeout(toastTimer); document.getElementById("toastHost").innerHTML = ""; };
+
+  function abrirData() {
+    limparToast();
+    modal.innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tData">
+      <h3 id="tData">Calcular em outra data</h3>
+      <div class="field"><label for="alvo">Data</label><input type="date" id="alvo" value="${dataAlvo}"></div>
+      <div class="actions"><button class="textbtn" id="cx">Cancelar</button><button class="primary" id="ok">Calcular</button></div>
+    </div></div>`;
+    modal.querySelector(".scrim").onclick = e => { if (e.target.classList.contains("scrim")) fechar(); };
+    modal.querySelector("#cx").onclick = fechar;
+    modal.querySelector("#ok").onclick = () => { const v = modal.querySelector("#alvo").value; if (v) dataAlvo = v; fechar(); render(); };
+  }
+
+  function abrirNovo() {
+    limparToast();
+    let tipo = "USG", sem = 8, dias = 0;
+    modal.innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tNovo">
+      <h3 id="tNovo">Novo exame</h3>
+      <div class="seg" role="group" aria-label="Tipo de exame"><button id="tUSG" aria-pressed="true">Ultrassom</button><button id="tDUM" aria-pressed="false">Menstruação</button></div>
+      <div class="field"><label for="dataEx" id="lblData">Data do exame</label><input type="date" id="dataEx" value="${hojeIso()}" max="${hojeIso()}"></div>
+      <div id="blocoUSG" class="field">
+        <label>Idade gestacional no laudo</label>
+        <div class="steppers">
+          <div class="stepper"><span>Semanas</span><div class="row"><button id="sMenos" aria-label="Menos uma semana">−</button><output id="sVal">${sem}</output><button id="sMais" aria-label="Mais uma semana">+</button></div></div>
+          <div class="stepper"><span>Dias</span><div class="row"><button id="dMenos" aria-label="Menos um dia">−</button><output id="dVal">${dias}</output><button id="dMais" aria-label="Mais um dia">+</button></div></div>
+        </div>
+      </div>
+      <div class="field" id="blocoNome"><label for="nome">Nome do exame (opcional)</label><input id="nome" placeholder="Ex.: USG transvaginal" maxlength="40"></div>
+      <p class="help" id="ajudaDUM" hidden>Informe o primeiro dia da última menstruação (DUM).</p>
+      <p class="err" id="erro" hidden></p>
+      <div class="actions"><button class="textbtn" id="cx">Cancelar</button><button class="primary" id="ok">Salvar</button></div>
+    </div></div>`;
+    const $ = s => modal.querySelector(s);
+    const atualizar = () => {
+      $("#tUSG").setAttribute("aria-pressed", tipo === "USG"); $("#tDUM").setAttribute("aria-pressed", tipo === "DUM");
+      $("#blocoUSG").hidden = $("#blocoNome").hidden = tipo !== "USG"; $("#ajudaDUM").hidden = tipo !== "DUM";
+      $("#lblData").textContent = tipo === "USG" ? "Data do exame" : "Primeiro dia da última menstruação";
+      $("#sVal").textContent = sem; $("#dVal").textContent = dias;
+      $("#sMenos").disabled = sem <= 0; $("#sMais").disabled = sem >= 44; $("#dMenos").disabled = dias <= 0; $("#dMais").disabled = dias >= 6;
+    };
+    $("#tUSG").onclick = () => { tipo = "USG"; atualizar(); };
+    $("#tDUM").onclick = () => { tipo = "DUM"; atualizar(); };
+    $("#sMenos").onclick = () => { sem--; atualizar(); }; $("#sMais").onclick = () => { sem++; atualizar(); };
+    $("#dMenos").onclick = () => { dias--; atualizar(); }; $("#dMais").onclick = () => { dias++; atualizar(); };
+    $(".scrim").onclick = e => { if (e.target.classList.contains("scrim")) fechar(); };
+    $("#cx").onclick = fechar;
+    $("#ok").onclick = () => {
+      const data = $("#dataEx").value, erro = $("#erro");
+      if (!data) { erro.textContent = "Escolha a data."; erro.hidden = false; return; }
+      if (data > hojeIso()) { erro.textContent = "A data não pode estar no futuro."; erro.hidden = false; return; }
+      estado.exames.push({ id: "e" + Date.now(), tipo, descricao: tipo === "USG" ? $("#nome").value.trim() : "", data,
+        semanas: tipo === "USG" ? sem : 0, dias: tipo === "USG" ? dias : 0 });
+      salvar(); fechar(); render();
+    };
+    atualizar();
+  }
+
+  fab.onclick = abrirNovo;
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") fechar();
+    if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("exam")) { e.preventDefault(); e.target.click(); }
+  });
+
+  // ───────── Eco fetal: Z-scores de Schneider et al., Ultrasound Obstet Gynecol 2005;26:599–605 ─────────
+  // ln(previsto) = m·ln(x) + c ; Z = (ln(medido) − ln(previsto)) / rootMSE
+  // x = IG em semanas completas (Tabela 3), fêmur em cm (Tabela 1) ou DBP em cm (Tabela 2).
+  // Medidas em cm (diâmetros) ou cm² (áreas). Cada linha: [c, m, rootMSE].
+  const ESTRUTURAS = [
+    // chave, nome, grupo, área?, GA (T3), FL (T1), BPD (T2)
+    ["av",   "Valva aórtica",          "Valvas",           false, [-5.019, 1.263, 0.1282], [-2.274, 0.8972, 0.1103], [-2.848, 1.039, 0.1307]],
+    ["pv",   "Valva pulmonar",         "Valvas",           false, [-5.114, 1.352, 0.1208], [-2.148, 0.9437, 0.1110], [-2.813, 1.126, 0.1171]],
+    ["tv",   "Valva tricúspide",       "Valvas",           false, [-4.766, 1.395, 0.1394], [-1.735, 0.9937, 0.1386], [-2.439, 1.188, 0.1456]],
+    ["mv",   "Valva mitral",           "Valvas",           false, [-4.084, 1.173, 0.1315], [-1.550, 0.8473, 0.1202], [-2.118, 0.9921, 0.1296]],
+    ["aa",   "Aorta ascendente",       "Grandes vasos",    false, [-4.886, 1.261, 0.1330], [-2.141, 0.8968, 0.1225], [-2.758, 1.060, 0.1227]],
+    ["da",   "Aorta descendente",      "Grandes vasos",    false, [-5.365, 1.360, 0.1216], [-2.368, 0.9415, 0.1224], [-2.998, 1.101, 0.1332]],
+    ["mpa",  "Tronco pulmonar",        "Grandes vasos",    false, [-5.025, 1.347, 0.1570], [-2.072, 0.9465, 0.1645], [-2.774, 1.144, 0.1455]],
+    ["rpa",  "Artéria pulmonar direita","Grandes vasos",   false, [-5.307, 1.230, 0.1802], [-2.623, 0.8685, 0.1780], [-3.223, 1.025, 0.1813]],
+    ["lpa",  "Artéria pulmonar esquerda","Grandes vasos",  false, [-5.390, 1.231, 0.1966], [-2.785, 0.9219, 0.1935], [-3.383, 1.062, 0.2001]],
+    ["duct", "Canal arterial",         "Grandes vasos",    false, [-4.440, 1.013, 0.1913], [-2.251, 0.7370, 0.1830], [-2.694, 0.8236, 0.2042]],
+    ["ivc",  "Veia cava inferior",     "Grandes vasos",    false, [-5.140, 1.201, 0.1893], [-2.502, 0.8365, 0.1885], [-3.159, 1.031, 0.1892]],
+    ["rvedd","VD – diâmetro diastólico","Ventrículos",     false, [-4.455, 1.363, 0.1442], [-1.485, 0.9625, 0.1435], [-2.145, 1.138, 0.1525]],
+    ["lvedd","VE – diâmetro diastólico","Ventrículos",     false, [-4.292, 1.298, 0.1560], [-1.516, 0.9554, 0.1403], [-2.087, 1.080, 0.1652]],
+    ["rvin", "VD – via de entrada (comprimento)","Ventrículos", false, [-3.566, 1.277, 0.1658], [-0.8249, 0.9305, 0.1520], [-1.403, 1.064, 0.1661]],
+    ["lvin", "VE – via de entrada (comprimento)","Ventrículos", false, [-3.231, 1.193, 0.1376], [-0.6751, 0.8772, 0.1216], [-1.262, 1.024, 0.1313]],
+    ["rva",  "VD – área (4 câmaras)",  "Ventrículos",      true,  [-8.133, 2.625, 0.2957], [-2.488, 1.905, 0.2651], [-3.643, 2.165, 0.3193]],
+    ["lva",  "VE – área (4 câmaras)",  "Ventrículos",      true,  [-7.430, 2.432, 0.2564], [-2.283, 1.823, 0.2145], [-3.335, 2.042, 0.2691]],
+  ];
+  const BASES = { ga: 4, fl: 5, bpd: 6 };
+  // xBase: IG em semanas completas, ou fêmur/DBP em cm. medidaCm: cm ou cm².
+  function zScore(chave, base, xBase, medidaCm) {
+    const e = ESTRUTURAS.find(s => s[0] === chave); const [c, m, rmse] = e[BASES[base]];
+    const lnPrev = m * Math.log(xBase) + c;
+    return { z: (Math.log(medidaCm) - lnPrev) / rmse, previsto: Math.exp(lnPrev), faixa: [Math.exp(lnPrev - 2 * rmse), Math.exp(lnPrev + 2 * rmse)] };
+  }
+  function previsto(chave, base, xBase) {
+    const e = ESTRUTURAS.find(s => s[0] === chave); const [c, m, rmse] = e[BASES[base]];
+    const lnPrev = m * Math.log(xBase) + c;
+    return { previsto: Math.exp(lnPrev), faixa: [Math.exp(lnPrev - 2 * rmse), Math.exp(lnPrev + 2 * rmse)] };
+  }
+
+  // ───────── Vigneswaran et al., Circ Cardiovasc Imaging 2018;11:e007575 (Suplemento, Tabela 1) ─────────
+  // Esperado (mm) = I + a(IG−20) + b(IG−20)² + c(IG−20)³ ; DP = i + d·Esperado + e·Esperado² ; DP ajustado = 1,253314 × DP
+  // Z = (medido − esperado) / DP ajustado. IG em semanas (aceita dias). Faixa do estudo: 13 a 36 semanas.
+  const VIG = [
+    // chave, nome, [I, a, b, c], [i, d, e]
+    ["av",   "Valva aórtica",                   [3.21642, 0.23062, -0.00612, 0], [-0.07740, 0.17950, -0.01889]],
+    ["pv",   "Valva pulmonar",                  [3.62029, 0.27517, -0.00586, 0], [0.06882, 0.06978, 0]],
+    ["dtaa", "Arco transverso distal (DTAA)",   [2.57163, 0.18126, -0.00513, 0], [0.07811, 0.06885, 0]],
+    ["duct", "Canal arterial",                  [2.25683, 0.15999, -0.00485, 0], [0.08028, 0.08233, 0]],
+  ];
+  const VIG_RAZAO = [[1.1583, -0.0070, 0.0015, -0.0001], [-0.4876, 0.5306, 0]];
+  const RAZAO_IG_MAX = 26; // acima disso o arredondamento publicado do termo cúbico distorce o resultado
+  function vigModelo(mod, ig) {
+    const [[I, a, b, c], [i, d, e]] = mod, x = ig - 20;
+    const esp = I + a * x + b * x * x + c * x * x * x;
+    const dp = 1.253314 * (i + d * esp + e * esp * esp);
+    return { previsto: esp, dp, faixa: [esp - 2 * dp, esp + 2 * dp] };
+  }
+  function zVig(chave, ig, medidaMm) {
+    const s = VIG.find(v => v[0] === chave), r = vigModelo([s[2], s[3]], ig);
+    return { ...r, z: medidaMm == null ? null : (medidaMm - r.previsto) / r.dp };
+  }
+  function zVigRazao(ig, razao) {
+    const r = vigModelo(VIG_RAZAO, ig);
+    return { ...r, z: razao == null ? null : (razao - r.previsto) / r.dp };
+  }
+
+  // ───────── Estado da aba Eco ─────────
+  const ECO_CHAVE = "fetoscor-eco-v1";
+  let eco = { ref: "sch", base: "ga", igSem: null, igDias: 0, fl: "", bpd: "", med: {}, medV: {}, medP: {}, mce: {}, baseP: "fl" };
+  try { const s = JSON.parse(localStorage.getItem(ECO_CHAVE)); if (s && s.med) eco = Object.assign(eco, s); } catch (_) {}
+  eco.medV = eco.medV || {}; eco.medP = eco.medP || {}; eco.baseP = eco.baseP || "fl"; eco.mce = eco.mce || {}; eco.igDias = eco.igDias || 0; eco.ref = eco.ref || "sch";
+  const salvarEco = () => { try { localStorage.setItem(ECO_CHAVE, JSON.stringify(eco)); } catch (_) {} };
+  const num = v => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) && n > 0 ? n : null; };
+  const fmt = (n, d = 1) => n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fmtZ = z => (z > 0 ? "+" : z < 0 ? "−" : "") + fmt(Math.abs(z), 2);
+  const classeZ = z => Math.abs(z) < 2 ? "ok" : Math.abs(z) < 3 ? "mid" : "bad";
+  const CHAVE_MED = { sch: "med", vig: "medV", pas: "medP" };
+  const medidas = () => (eco[CHAVE_MED[eco.ref]] ||= {});
+
+  // ───────── Pasquini et al., Ultrasound Obstet Gynecol 2007;29:628–633 (Tabela 1) ─────────
+  // ln(esperado, mm) = m·ln(x) + c ; Z = [ln(medido) − ln(esperado)] / RMSE. x = IG em semanas ou fêmur em mm.
+  const PAS = [
+    // chave, nome, corte, fêmur [c, m, RMSE], IG [c, m, RMSE]
+    ["ist3v",  "Istmo aórtico",  "3vt", [-2.560, 0.967, 0.163], [-2.822, 1.224, 0.164]],
+    ["duct3v", "Canal arterial", "3vt", [-3.009, 1.090, 0.179], [-3.359, 1.396, 0.176]],
+    ["istsag", "Istmo aórtico",  "sag", [-2.261, 0.879, 0.181], [-2.489, 1.109, 0.182]],
+  ];
+  const PAS_RAZAO = { media: 0.99, min: 0.74, max: 1.23 }; // istmo/canal no corte 3VT (texto dos Resultados)
+  function zPas(chave, base, x, medidaMm) {
+    const s = PAS.find(p => p[0] === chave), [c, m, rmse] = base === "fl" ? s[3] : s[4];
+    const ln = m * Math.log(x) + c;
+    return { previsto: Math.exp(ln), faixa: [Math.exp(ln - 2 * rmse), Math.exp(ln + 2 * rmse)],
+      z: medidaMm == null ? null : (Math.log(medidaMm) - ln) / rmse };
+  }
+
+  const REFS = {
+    sch: { curto: "Schneider 2005", faixa: [15, 39],
+      nota: "Schneider C, McCrindle BW, Carvalho JS, Hornberger LK, McCarthy KP, Daubeney PEF. Development of Z-scores for fetal cardiac dimensions from echocardiography. Ultrasound Obstet Gynecol 2005;26:599–605 (Tabelas 1 a 3). Medidas de borda interna a borda interna; vasos e valvas arteriais em sístole, valvas AV e ventrículos em diástole. IG em semanas completas. Arco aórtico e átrios não fazem parte deste estudo: para o arco, use Vigneswaran ou Pasquini." },
+    vig: { curto: "Vigneswaran 2018", faixa: [13, 36],
+      nota: "Vigneswaran TV, Akolekar R, Syngelaki A, Charakida M, Allan LD, Nicolaides KH, Zidere V, Simpson JM. Reference ranges for the size of the fetal cardiac outflow tracts from 13 to 36 weeks gestation: a single-center study of over 7000 cases. Circ Cardiovasc Imaging 2018;11:e007575 (Suplemento, Tabela 1). Medidas de borda interna a borda interna. Valvas aórtica e pulmonar em diástole, no maior diâmetro, com a valva fechada. Arco transverso distal (além da traqueia) e canal arterial no corte dos 3 vasos e traqueia, no maior diâmetro sistólico. IG em semanas e dias." },
+    pas: { curto: "Pasquini 2007", faixa: [18, 37],
+      nota: "Pasquini L, Mellander M, Seale A, Matsui H, Roughton M, Ho SY, Gardiner HM. Z-scores of the fetal aortic isthmus and duct: an aid to assessing arch hypoplasia. Ultrasound Obstet Gynecol 2007;29:628–633 (Tabela 1). 204 fetos (3 vasos e traqueia) e 190 (sagital), de 18+4 a 37+3 semanas. Istmo medido imediatamente antes da inserção do canal arterial; canal medido logo antes de entrar na aorta descendente. Os autores preferem o fêmur como base, por relacionar a medida ao tamanho do feto. A razão istmo/canal foi quase constante: média 0,99 (DP 0,13), 95% dos valores entre 0,74 e 1,23; quanto mais longe de 1, maior a chance de hipoplasia do arco ou coarctação." },
+  };
+
+  function igDoApp() {
+    const ref = referencia(); if (!ref) return null;
+    const ig = igEm(ref, hojeIso()); return ig >= 0 ? { s: Math.floor(ig / 7), d: ig % 7 } : null;
+  }
+  // Base do cálculo: Schneider IG/fêmur/DBP; Pasquini IG/fêmur; Vigneswaran só IG.
+  const baseAtual = () => eco.ref === "vig" ? "ga" : eco.ref === "pas" ? eco.baseP : eco.base;
+  // IG usada pelo modelo: Schneider = semanas completas; os demais = semanas + dias/7.
+  const igModelo = () => eco.ref === "sch" ? eco.igSem : eco.igSem + eco.igDias / 7;
+  // x: IG em semanas; fêmur/DBP em cm para Schneider e em mm para Pasquini.
+  function xAtual() {
+    const b = baseAtual();
+    if (b === "ga") return igModelo();
+    const mm = num(b === "fl" ? eco.fl : eco.bpd); if (!mm) return null;
+    return eco.ref === "pas" ? mm : mm / 10;
+  }
+
+  function seletorRef() {
+    const dica = { sch: "Schneider 2005: 17 medidas (valvas, grandes vasos e ventrículos), por IG, fêmur ou DBP.",
+      vig: "Vigneswaran 2018: vias de saída, arco transverso distal e canal arterial, 13 a 36 semanas, mais de 7.000 fetos. Por IG.",
+      pas: "Pasquini 2007: istmo aórtico e canal arterial (3 vasos e traqueia) e istmo no corte sagital, por fêmur ou IG.",
+      mce: "McElhinney 2009: escore para prever circulação biventricular após valvoplastia aórtica fetal na estenose aórtica com SHCE em evolução." }[eco.ref];
+    return `<h2>Calculadora</h2>
+        <div class="seg seg4" role="group" aria-label="Calculadora">
+          <button data-r="sch" aria-pressed="${eco.ref === "sch"}">Schneider</button>
+          <button data-r="vig" aria-pressed="${eco.ref === "vig"}">Vigneswaran</button>
+          <button data-r="pas" aria-pressed="${eco.ref === "pas"}">Pasquini</button>
+          <button data-r="mce" aria-pressed="${eco.ref === "mce"}">Escore EAo</button>
+        </div>
+        <p class="base-hint">${dica}</p>`;
+  }
+  function ligarSeletor(el) {
+    el.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { eco.ref = b.dataset.r; salvarEco(); renderEco(); });
+  }
+
+  function renderEco() {
+    const el = document.getElementById("eco");
+    if (eco.ref === "mce") { renderEscore(el); return; }
+    const doApp = igDoApp();
+    if (eco.igSem == null) { eco.igSem = doApp ? doApp.s : 22; eco.igDias = doApp ? doApp.d : 0; }
+    const R = REFS[eco.ref], b = baseAtual(), porIG = b === "ga", comDias = eco.ref !== "sch";
+    const x = xAtual();
+    const igIgualApp = doApp && doApp.s === eco.igSem && (!comDias || doApp.d === eco.igDias);
+    const foraFaixa = porIG && (igModelo() < R.faixa[0] || igModelo() > R.faixa[1]);
+    const grupos = eco.ref === "vig" ? ["Valvas (em diástole)", "Arco e canal (3 vasos e traqueia)"]
+      : eco.ref === "pas" ? ["Corte dos 3 vasos e traqueia", "Corte sagital"]
+      : [...new Set(ESTRUTURAS.map(s => s[2]))];
+    const linhasDe = g => eco.ref === "vig"
+      ? VIG.filter(v => (v[0] === "av" || v[0] === "pv") === g.startsWith("Valvas")).map(v => linhaZ(v[0], v[1], false)).join("") + (g.startsWith("Arco") ? linhaRazao("razao", "Razão DTAA / canal") : "")
+      : eco.ref === "pas"
+      ? PAS.filter(p => (p[2] === "3vt") === g.includes("3 vasos")).map(p => linhaZ(p[0], p[1], false)).join("") + (g.includes("3 vasos") ? linhaRazao("razaoP", "Razão istmo / canal") : "")
+      : ESTRUTURAS.filter(s => s[2] === g).map(s => linhaZ(s[0], s[1], s[3])).join("");
+    const botoesBase = eco.ref === "sch" ? [["ga", "IG"], ["fl", "Fêmur"], ["bpd", "DBP"]] : eco.ref === "pas" ? [["fl", "Fêmur"], ["ga", "IG"]] : null;
+
+    el.innerHTML = `
+      <div class="base">
+        ${seletorRef()}
+        ${botoesBase ? `
+        <h2>Calcular o Z-score em função de</h2>
+        <div class="seg" role="group" aria-label="Base do cálculo" style="grid-template-columns:repeat(${botoesBase.length},1fr)">
+          ${botoesBase.map(([k, t]) => `<button data-b="${k}" aria-pressed="${b === k}">${t}</button>`).join("")}
+        </div>` : ""}
+        ${porIG ? `
+          <div class="base-row">
+            <div class="steppers" style="flex:1;min-width:0">
+              <div class="stepper"><span>Semanas</span><div class="row"><button id="igMenos" aria-label="Menos uma semana">−</button><output id="igVal">${eco.igSem}</output><button id="igMais" aria-label="Mais uma semana">+</button></div></div>
+              ${comDias ? `<div class="stepper"><span>Dias</span><div class="row"><button id="dMenosE" aria-label="Menos um dia">−</button><output>${eco.igDias}</output><button id="dMaisE" aria-label="Mais um dia">+</button></div></div>` : ""}
+            </div>
+          </div>
+          ${doApp && !igIgualApp ? `<button class="ghost" id="igUsarApp">Usar IG da gestação (${doApp.s}s ${doApp.d}d)</button>` : ""}
+          <p class="base-hint">${igIgualApp ? "Preenchido com a idade gestacional de hoje, calculada na aba Gestação." : comDias ? "Este estudo aceita semanas e dias." : "Este estudo usa a IG em semanas completas."}</p>
+          ${foraFaixa ? `<div class="alert">Fora da faixa do estudo (${R.faixa[0]} a ${R.faixa[1]} semanas). Interprete com cautela.</div>` : ""}
+        ` : `
+          <div class="base-row"><label for="xBase" class="unit">${b === "fl" ? "Comprimento do fêmur" : "DBP"}</label>
+            <span><input id="xBase" inputmode="decimal" placeholder="ex.: ${b === "fl" ? "40" : "55"}" value="${esc(b === "fl" ? eco.fl : eco.bpd)}"> <span class="unit">mm</span></span></div>
+          <p class="base-hint" id="dicaX"></p>
+        `}
+      </div>
+
+      <div class="legend" aria-label="Legenda">
+        <span class="zc ok">−2 a +2</span><span class="zc mid">2 a 3 (em módulo)</span><span class="zc bad">≥ 3 (em módulo)</span>
+      </div>
+
+      ${grupos.map(g => `<div class="grp"><h3>${g}</h3><div class="zlist">${linhasDe(g)}</div></div>`).join("")}
+
+      <div class="eco-actions">
+        <button class="primary" id="copiarEco">Copiar resumo</button>
+        <button class="ghost" id="limparEco">Limpar medidas</button>
+      </div>
+      <p class="ref-note">Referência: ${R.nota}</p>
+    `;
+
+    ligarSeletor(el);
+    el.querySelectorAll("[data-b]").forEach(bt => bt.onclick = () => { if (eco.ref === "pas") eco.baseP = bt.dataset.b; else eco.base = bt.dataset.b; salvarEco(); renderEco(); });
+    const im = el.querySelector("#igMenos");
+    if (im) { im.onclick = () => { eco.igSem = Math.max(10, eco.igSem - 1); salvarEco(); renderEco(); }; el.querySelector("#igMais").onclick = () => { eco.igSem = Math.min(42, eco.igSem + 1); salvarEco(); renderEco(); }; }
+    const dm = el.querySelector("#dMenosE");
+    if (dm) { dm.disabled = eco.igDias <= 0; dm.onclick = () => { eco.igDias--; salvarEco(); renderEco(); }; const dp = el.querySelector("#dMaisE"); dp.disabled = eco.igDias >= 6; dp.onclick = () => { eco.igDias++; salvarEco(); renderEco(); }; }
+    const ua = el.querySelector("#igUsarApp"); if (ua) ua.onclick = () => { eco.igSem = doApp.s; eco.igDias = doApp.d; salvarEco(); renderEco(); };
+    const xb = el.querySelector("#xBase");
+    const guardaX = () => { if (b === "fl") eco.fl = xb.value; else eco.bpd = xb.value; salvarEco(); };
+    const dicaX = () => { const d = el.querySelector("#dicaX"); if (d) d.textContent = !xAtual() ? "Informe a medida para calcular." : eco.ref === "pas" ? "Base preferida pelos autores." : ""; };
+    if (xb) { xb.oninput = () => { guardaX(); dicaX(); atualizarLinhas(); }; dicaX(); }
+    el.querySelectorAll(".zrow input").forEach(inp => inp.oninput = () => { medidas()[inp.dataset.k] = inp.value; salvarEco(); atualizarLinhas(); });
+    el.querySelector("#limparEco").onclick = () => {
+      const chave = CHAVE_MED[eco.ref], antes = eco[chave];
+      eco[chave] = {}; salvarEco(); renderEco();
+      toast("Medidas apagadas", "Desfazer", () => { eco[chave] = antes; salvarEco(); renderEco(); });
+    };
+    el.querySelector("#copiarEco").onclick = copiarResumo;
+    atualizarLinhas();
+  }
+
+  function linhaZ(k, nome, area) {
+    return `<div class="zrow" id="row-${k}">
+      <label class="nm" for="m-${k}">${nome}<small>${area ? "cm²" : "mm"}</small></label>
+      <input id="m-${k}" data-k="${k}" inputmode="decimal" placeholder="—" value="${esc(medidas()[k] || "")}" aria-label="${nome} em ${area ? "centímetros quadrados" : "milímetros"}">
+      <span class="zc" id="z-${k}" aria-live="polite">—</span>
+      <span class="exp" id="e-${k}"></span>
+    </div>`;
+  }
+  function linhaRazao(id, nome) {
+    return `<div class="zrow" id="row-${id}">
+      <span class="nm">${nome}<small>calculada das duas medidas acima</small></span>
+      <output id="v-${id}" style="min-width:5.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums">—</output>
+      <span class="zc" id="z-${id}" aria-live="polite">—</span>
+      <span class="exp" id="e-${id}"></span>
+    </div>`;
+  }
+
+  // Resultado de uma medida, na unidade mostrada (mm ou cm²).
+  function calcLinha(k) {
+    const x = xAtual(); if (!x) return null;
+    const v = num(medidas()[k]);
+    if (eco.ref === "vig") { const r = zVig(k, x, v); return { area: false, v, previsto: r.previsto, faixa: r.faixa, z: r.z }; }
+    if (eco.ref === "pas") { const r = zPas(k, baseAtual(), x, v); return { area: false, v, previsto: r.previsto, faixa: r.faixa, z: r.z }; }
+    const s = ESTRUTURAS.find(e => e[0] === k), area = s[3];
+    const p = previsto(k, eco.base, x), r = v == null ? null : zScore(k, eco.base, x, area ? v : v / 10);
+    const u = n => area ? n : n * 10;
+    return { area, v, previsto: u(p.previsto), faixa: p.faixa.map(u), z: r ? r.z : null };
+  }
+  function calcRazao() {
+    const ig = xAtual(); if (!ig) return null;
+    const dt = num(eco.medV.dtaa), du = num(eco.medV.duct);
+    const razao = dt && du ? dt / du : null;
+    const r = zVigRazao(ig, razao);
+    return { ...r, razao, valida: ig <= RAZAO_IG_MAX };
+  }
+  function calcRazaoP() {
+    const m = eco.medP || {}, ist = num(m.ist3v), du = num(m.duct3v);
+    return ist && du ? ist / du : null;
+  }
+  function atualizarLinha(k) {
+    const zc = document.getElementById("z-" + k), ex = document.getElementById("e-" + k); if (!zc) return;
+    const c = calcLinha(k);
+    zc.className = "zc"; zc.textContent = "—"; ex.textContent = "";
+    if (!c) return;
+    const conv = n => c.area ? fmt(n, 2) + " cm²" : fmt(n, 1) + " mm";
+    ex.textContent = `Esperado ${conv(c.previsto)} · normal (Z ±2): ${conv(c.faixa[0])} a ${conv(c.faixa[1])}`;
+    if (c.z != null) { zc.textContent = fmtZ(c.z); zc.classList.add(classeZ(c.z)); }
+  }
+  function atualizarRazao() {
+    const zc = document.getElementById("z-razao"); if (!zc) return;
+    const ex = document.getElementById("e-razao"), vo = document.getElementById("v-razao"), c = calcRazao();
+    zc.className = "zc"; zc.textContent = "—"; ex.textContent = ""; vo.textContent = "—";
+    if (!c) return;
+    if (c.razao) vo.textContent = fmt(c.razao, 2);
+    if (!c.valida) { ex.textContent = `Z não calculado acima de ${RAZAO_IG_MAX} semanas: os coeficientes publicados estão arredondados e distorcem o resultado no fim da gestação.`; return; }
+    ex.textContent = `Esperado ${fmt(c.previsto, 2)} · normal (Z ±2): ${fmt(c.faixa[0], 2)} a ${fmt(c.faixa[1], 2)}`;
+    if (c.z != null) { zc.textContent = fmtZ(c.z); zc.classList.add(classeZ(c.z)); }
+  }
+  function atualizarRazaoP() {
+    const zc = document.getElementById("z-razaoP"); if (!zc) return;
+    const r = calcRazaoP(), vo = document.getElementById("v-razaoP");
+    document.getElementById("e-razaoP").textContent = `Normal: ${fmt(PAS_RAZAO.min, 2)} a ${fmt(PAS_RAZAO.max, 2)} (média ${fmt(PAS_RAZAO.media, 2)}, sem variação com a idade). O artigo não define Z para a razão.`;
+    vo.textContent = r ? fmt(r, 2) : "—";
+    zc.className = "zc"; zc.textContent = "—";
+    if (r) { const dentro = r >= PAS_RAZAO.min && r <= PAS_RAZAO.max; zc.textContent = dentro ? "normal" : r < PAS_RAZAO.min ? "baixa" : "alta"; zc.classList.add(dentro ? "ok" : "bad"); }
+  }
+  function atualizarLinhas() {
+    if (eco.ref === "mce") return;
+    (eco.ref === "vig" ? VIG.map(v => v[0]) : eco.ref === "pas" ? PAS.map(p => p[0]) : ESTRUTURAS.map(s => s[0])).forEach(atualizarLinha);
+    atualizarRazao(); atualizarRazaoP();
+  }
+
+  function textoBase() {
+    const b = baseAtual();
+    if (b === "ga") return eco.ref === "sch" ? `IG ${eco.igSem} semanas` : `IG ${eco.igSem}s ${eco.igDias}d`;
+    const mm = num(b === "fl" ? eco.fl : eco.bpd);
+    return `${b === "fl" ? "Fêmur" : "DBP"} ${mm ? fmt(mm, 1) : "?"} mm`;
+  }
+  async function copiarResumo() {
+    const lista = eco.ref === "vig" ? VIG.map(v => [v[0], v[1], false])
+      : eco.ref === "pas" ? PAS.map(p => [p[0], `${p[1]} (${p[2] === "3vt" ? "3 vasos e traqueia" : "sagital"})`, false])
+      : ESTRUTURAS.map(s => [s[0], s[1], s[3]]);
+    const linhas = lista.map(([k, nome, area]) => {
+      const c = calcLinha(k); if (!c || c.z == null) return null;
+      return `${nome}: ${fmt(c.v, area ? 2 : 1)} ${area ? "cm²" : "mm"} (Z ${fmtZ(c.z)})`;
+    }).filter(Boolean);
+    if (eco.ref === "vig") {
+      const r = calcRazao();
+      if (r && r.razao) linhas.push(`Razão DTAA/canal: ${fmt(r.razao, 2)}` + (r.valida && r.z != null ? ` (Z ${fmtZ(r.z)})` : " (Z não calculado nesta IG)"));
+    }
+    if (eco.ref === "pas") {
+      const r = calcRazaoP();
+      if (r) linhas.push(`Razão istmo/canal: ${fmt(r, 2)} (normal ${fmt(PAS_RAZAO.min, 2)} a ${fmt(PAS_RAZAO.max, 2)})`);
+    }
+    if (!linhas.length) { toast("Preencha ao menos uma medida"); return; }
+    const b = baseAtual(), base = b === "ga" ? "IG" : b === "fl" ? "fêmur" : "DBP";
+    const txt = `Eco fetal – Z-scores (${REFS[eco.ref].curto}, por ${base})\n${textoBase()}\n` + linhas.join("\n");
+    try { await navigator.clipboard.writeText(txt); toast("Resumo copiado"); }
+    catch (_) {
+      modal.innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tCp"><h3 id="tCp">Resumo</h3><textarea id="cpTxt" rows="${linhas.length + 3}" style="font:inherit;width:100%;border-radius:14px;border:1px solid var(--line);padding:12px;background:var(--bg);color:var(--ink)">${esc(txt)}</textarea><p class="help">Selecione o texto e copie.</p><div class="actions"><button class="primary" id="cx">Fechar</button></div></div></div>`;
+      modal.querySelector("#cx").onclick = fechar; const t = modal.querySelector("#cpTxt"); t.focus(); t.select();
+    }
+  }
+
+  // ───────── Escore de McElhinney et al., Circulation 2009;120:1482–1490 ─────────
+  // 1 ponto para cada: Z eixo longo do VE > 0; Z eixo curto do VE > 0; Z anel aórtico > −3,5; Z anel mitral > −2;
+  // "pressão alta no VE" = gradiente da IM ≥ 20 mmHg ou, sem IM, gradiente da EAo ≥ 16 mmHg (Métodos).
+  const MCE_ITENS = [
+    ["lvl", "Eixo longo do VE (diástole)", 0],
+    ["lvs", "Eixo curto do VE (diástole)", 0],
+    ["av",  "Anel aórtico", -3.5],
+    ["mv",  "Anel mitral", -2],
+  ];
+  const zNum = v => { const n = parseFloat(String(v ?? "").replace(",", ".").replace("−", "-")); return isFinite(n) ? n : null; };
+  function escoreMcE(m) {
+    const pts = MCE_ITENS.map(([k, , lim]) => { const z = zNum(m[k]); return z == null ? null : (z > lim ? 1 : 0); });
+    const mr = zNum(m.mr), as = zNum(m.as);
+    const pressao = mr != null && mr > 0 ? (mr >= 20 ? 1 : 0) : as != null ? (as >= 16 ? 1 : 0) : null;
+    const todos = [...pts, pressao];
+    return { pts, pressao, total: todos.reduce((s, p) => s + (p || 0), 0), completo: todos.every(p => p != null) };
+  }
+
+  function renderEscore(el) {
+    const m = eco.mce;
+    el.innerHTML = `
+      <div class="base">${seletorRef()}</div>
+      <div class="mce-res" id="mceRes"></div>
+      <div class="grp"><h3>Z-scores antes da intervenção</h3><div class="zlist">
+        ${MCE_ITENS.map(([k, nome, lim]) => `<div class="zrow">
+          <label class="nm" for="mc-${k}">${nome}<small>1 ponto se Z ${lim === 0 ? "> 0" : "> " + fmt(lim, lim % 1 ? 1 : 0).replace("-", "−")}</small></label>
+          <input id="mc-${k}" data-mc="${k}" inputmode="decimal" placeholder="Z" value="${esc(m[k] || "")}" aria-label="Z-score do ${nome}">
+          <span class="zc" id="p-${k}">—</span>
+        </div>`).join("")}
+      </div></div>
+      <div class="grp"><h3>Pressão no VE</h3><div class="zlist">
+        <div class="zrow"><label class="nm" for="mc-mr">Gradiente máximo da IM<small>mmHg · deixe vazio ou 0 se não houver IM</small></label>
+          <input id="mc-mr" data-mc="mr" inputmode="decimal" placeholder="—" value="${esc(m.mr || "")}"><span class="zc" id="p-pressao">—</span>
+          <span class="exp">Sem IM, vale o gradiente máximo da estenose aórtica.</span></div>
+        <div class="zrow"><label class="nm" for="mc-as">Gradiente máximo da EAo<small>mmHg · usado só sem IM</small></label>
+          <input id="mc-as" data-mc="as" inputmode="decimal" placeholder="—" value="${esc(m.as || "")}"><span></span></div>
+      </div></div>
+      <div class="eco-actions">
+        <button class="primary" id="copiarEco">Copiar resumo</button>
+        <button class="ghost" id="limparEco">Limpar</button>
+      </div>
+      <p class="ref-note">Referência: McElhinney DB, Marshall AC, Wilkins-Haug LE, Brown DW, Benson CB, Silva V, Marx GR, Mizrahi-Arnaud A, Lock JE, Tworetzky W. Predictors of technical success and postnatal biventricular outcome after in utero aortic valvuloplasty for aortic stenosis with evolving hypoplastic left heart syndrome. Circulation 2009;120:1482–1490. Os Z-scores do estudo usaram normas próprias do Children's Hospital Boston (232 fetos, suplemento online); Z-scores de outras referências podem não ser equivalentes. Pressão alta no VE conforme os Métodos: gradiente da IM ≥ 20 mmHg ou, sem IM, gradiente da EAo ≥ 16 mmHg (a Tabela 1 resume como ≥ 20 mmHg). Os autores alertam que a sensibilidade e os valores preditivos não foram validados e provavelmente são otimistas.</p>
+    `;
+    ligarSeletor(el);
+    el.querySelectorAll("[data-mc]").forEach(inp => inp.oninput = () => { eco.mce[inp.dataset.mc] = inp.value; salvarEco(); atualizarEscore(); });
+    el.querySelector("#limparEco").onclick = () => { const antes = eco.mce; eco.mce = {}; salvarEco(); renderEco(); toast("Dados apagados", "Desfazer", () => { eco.mce = antes; salvarEco(); renderEco(); }); };
+    el.querySelector("#copiarEco").onclick = copiarEscore;
+    atualizarEscore();
+  }
+
+  function atualizarEscore() {
+    const r = escoreMcE(eco.mce), res = document.getElementById("mceRes"); if (!res) return;
+    MCE_ITENS.forEach(([k], i) => marcaPonto(document.getElementById("p-" + k), r.pts[i]));
+    marcaPonto(document.getElementById("p-pressao"), r.pressao);
+    const lvl = zNum(eco.mce.lvl);
+    const favor = r.total >= 4;
+    res.className = "mce-res " + (r.completo ? (favor ? "ok" : "bad") : "");
+    res.innerHTML = `
+      <div class="mce-num"><b>${r.total}</b><span>/ 5</span></div>
+      <div class="mce-txt">
+        ${!r.completo ? `<strong>Preencha os 5 itens</strong><span>Pontos até agora: ${r.total}.</span>`
+        : favor ? `<strong>Escore ≥ 4</strong><span>No estudo, 17 de 40 fetos com escore ≥ 4 tiveram circulação biventricular (VPP 38 a 43%).</span>`
+        : `<strong>Escore &lt; 4</strong><span>No estudo, nenhum dos 28 fetos com escore &lt; 4 teve circulação biventricular (VPN 100%). Os autores deixaram de indicar valvoplastia nesses casos.</span>`}
+        ${lvl != null && lvl <= -2 ? `<span class="mce-alerta">Z do eixo longo do VE ≤ −2: no estudo, 8 de 9 desses fetos tiveram falha técnica, e o critério revisado exige Z &gt; −2.</span>` : ""}
+      </div>`;
+  }
+  function marcaPonto(el, p) {
+    if (!el) return;
+    el.className = "zc" + (p === 1 ? " ok" : p === 0 ? " bad" : "");
+    el.textContent = p == null ? "—" : p === 1 ? "+1" : "0";
+  }
+  async function copiarEscore() {
+    const r = escoreMcE(eco.mce), m = eco.mce;
+    if (!r.completo) { toast("Preencha os 5 itens"); return; }
+    const mr = zNum(m.mr);
+    const linhas = MCE_ITENS.map(([k, nome], i) => `${nome}: Z ${fmtZ(zNum(m[k]))} → ${r.pts[i]}`);
+    linhas.push(mr != null && mr > 0 ? `Gradiente da IM: ${fmt(mr, 0)} mmHg → ${r.pressao}` : `Gradiente da EAo (sem IM): ${fmt(zNum(m.as), 0)} mmHg → ${r.pressao}`);
+    const txt = `Escore de McElhinney (Circulation 2009): ${r.total}/5\n` + linhas.join("\n");
+    try { await navigator.clipboard.writeText(txt); toast("Resumo copiado"); }
+    catch (_) {
+      modal.innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tCp"><h3 id="tCp">Resumo</h3><textarea id="cpTxt" rows="8" style="font:inherit;width:100%;border-radius:14px;border:1px solid var(--line);padding:12px;background:var(--bg);color:var(--ink)">${esc(txt)}</textarea><p class="help">Selecione o texto e copie.</p><div class="actions"><button class="primary" id="cx">Fechar</button></div></div></div>`;
+      modal.querySelector("#cx").onclick = fechar; const t = modal.querySelector("#cpTxt"); t.focus(); t.select();
+    }
+  }
+
+  // ───────── Abas ─────────
+  function mudarAba(nova) {
+    aba = nova;
+    document.getElementById("tabGest").setAttribute("aria-selected", aba === "gest");
+    document.getElementById("tabEco").setAttribute("aria-selected", aba === "eco");
+    main.hidden = aba !== "gest"; document.getElementById("eco").hidden = aba !== "eco";
+    limparToast();
+    if (aba === "eco") { fab.hidden = true; renderEco(); atualizarLinhas(); } else render();
+  }
+  document.getElementById("tabGest").onclick = () => mudarAba("gest");
+  document.getElementById("tabEco").onclick = () => mudarAba("eco");
+
+  // Exposto só para conferência do cálculo.
+  window.FetoscorCalc = { igEm, dpp, dumEstimada, referenciaAuto, discrepancia, isoDe, zScore, ESTRUTURAS, zVig, zVigRazao, VIG, escoreMcE, zPas, PAS };
+  render();
+})();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
+</body>
+</html>
